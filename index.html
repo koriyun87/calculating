@@ -431,37 +431,89 @@ function calc(){
   buildMessage({hw, install, C4, installPay, equipPay, months, down, remain, total});
 }
 
-function labelEquip(equipPay, months){
-  const map = {
-    '전액현금':'전액 현금',
-    '전액일반카드':'전액 일반 카드',
-    '부분일반카드':'부분 일반 카드',
-    '전액장기무이자카드': `전액 장기 무이자 카드 (${months}개월)`,
-    '부분장기무이자카드': `부분 장기 무이자 카드 (${months}개월)`,
-    '36개월리스':'36개월 리스'
+function splitProportional(a, b, amount){
+  const sum = a + b;
+  if(sum <= 0) return [0, 0];
+  return [amount * (a / sum), amount * (b / sum)];
+}
+
+function computeBreakdown(hw, install, C4, installPay, equipPay, down, remain, total, months){
+  let installFinal = 0, equipFinal = 0;
+
+  const fifoSplit = (downAmt, remainAmt) => {
+    const appliedToInstall = Math.min(downAmt, install);
+    const appliedToHW = downAmt - appliedToInstall;
+    const installRemainingBase = install - appliedToInstall;
+    const hwRemainingBase = hw - appliedToHW;
+    const remainingBase = installRemainingBase + hwRemainingBase;
+    let installShare = 0, hwShare = 0;
+    if(remainingBase > 0){
+      installShare = remainAmt * (installRemainingBase / remainingBase);
+      hwShare = remainAmt - installShare;
+    }
+    return [appliedToInstall + installShare, appliedToHW + hwShare];
   };
-  return map[equipPay] || equipPay;
+
+  if(equipPay === '전액현금'){
+    installFinal = install; equipFinal = hw;
+  } else if(equipPay === '전액일반카드' || equipPay === '전액장기무이자카드'){
+    if(installPay === '현금'){
+      installFinal = install; equipFinal = remain;
+    } else {
+      const [i, h] = splitProportional(install, hw, remain);
+      installFinal = i; equipFinal = h;
+    }
+  } else if(equipPay === '부분일반카드' || equipPay === '부분장기무이자카드'){
+    const [i, h] = fifoSplit(down, remain);
+    installFinal = i; equipFinal = h;
+  } else if(equipPay === '36개월리스'){
+    if(installPay === '현금'){
+      installFinal = install; equipFinal = total - install;
+    } else {
+      const [i, h] = splitProportional(install, hw, total);
+      installFinal = i; equipFinal = h;
+    }
+  }
+  return { installFinal: Math.round(installFinal), equipFinal: Math.round(equipFinal) };
+}
+
+function downLabel(equipPay, down){
+  if(down <= 0) return '-';
+  return '현금납부';
+}
+
+function remainLabel(equipPay, months){
+  switch(equipPay){
+    case '전액현금': return '현금납부';
+    case '전액일반카드':
+    case '부분일반카드': return '카드결제';
+    case '전액장기무이자카드':
+    case '부분장기무이자카드': return `카드결제 (무이자 ${months}개월)`;
+    case '36개월리스': return '리스결제 (36개월)';
+    default: return '';
+  }
 }
 
 function buildMessage(d){
   const client = $('clientName').value.trim();
   const title = client ? `${client} 견적 안내` : '견적 안내';
+  const { installFinal, equipFinal } = computeBreakdown(
+    d.hw, d.install, d.C4, d.installPay, d.equipPay, d.down, d.remain, d.total, d.months
+  );
+
   const lines = [
     title,
     '',
-    '■ 기준 금액',
-    `- HW: ${won(d.hw)}`,
-    `- 설치교육: ${won(d.install)}`,
-    `- 합계: ${won(d.C4)}`,
+    '■ 최종 결제 금액',
+    `- 총 금액: ${won(d.total)}`,
+    `    - 설치교육비: ${won(installFinal)}`,
+    `    - 장비비: ${won(equipFinal)}`,
     '',
-    '■ 결제 조건',
-    `- 설치교육비: ${d.installPay === '현금' ? '현금' : '장비비와 합산 결제'}`,
-    `- 장비비: ${labelEquip(d.equipPay, d.months)}`,
-    '',
-    '■ 결제 안내',
-    `- 선금: ${won(d.down)}`,
-    `- 잔금: ${won(d.remain)}`,
-    `- 총 금액: ${won(d.total)}`
+    '■ 결제 방식',
+    `   - 선금: ${downLabel(d.equipPay, d.down)}`,
+    `        : ${won(d.down)}`,
+    `   - 잔금: ${remainLabel(d.equipPay, d.months)}`,
+    `        : ${won(d.remain)}`
   ];
   $('msgText').value = lines.join('\n');
 }
