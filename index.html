@@ -282,8 +282,11 @@
 
         <div class="msg-box">
           <label style="font-size:13px;color:var(--ink-soft);display:block;margin-bottom:6px;">카톡 전송용 문구</label>
-          <textarea id="msgText" readonly></textarea>
-          <button class="copy-btn" id="copyBtn">문구 복사하기</button>
+          <textarea id="msgText"></textarea>
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <button class="copy-btn" id="regenBtn" style="background:#fff; color:var(--accent); border:1px solid var(--accent); flex:0 0 auto; width:auto; padding:12px 16px;">다시 생성</button>
+            <button class="copy-btn" id="copyBtn" style="flex:1; margin-top:0;">문구 복사하기</button>
+          </div>
         </div>
       </div>
     </div>
@@ -495,6 +498,7 @@ function remainLabel(equipPay, months){
 }
 
 function buildMessage(d){
+  if(msgEdited) return;
   const client = $('clientName').value.trim();
   const title = client ? `${client} 견적 안내` : '견적 안내';
   const { installFinal, equipFinal } = computeBreakdown(
@@ -515,6 +519,12 @@ function buildMessage(d){
     `   - 잔금: ${remainLabel(d.equipPay, d.months)}`,
     `        : ${won(d.remain)}`
   ];
+
+  if(d.equipPay === '36개월리스'){
+    const monthly = Math.round(d.remain / 36);
+    lines.push(`        (월 ${won(monthly)} × 36개월)`);
+  }
+
   $('msgText').value = lines.join('\n');
 }
 
@@ -529,6 +539,10 @@ function buildMessage(d){
     calc();
   });
 });
+
+let msgEdited = false;
+$('msgText').addEventListener('input', () => { msgEdited = true; });
+$('regenBtn').addEventListener('click', () => { msgEdited = false; calc(); });
 
 $('copyBtn').addEventListener('click', ()=>{
   const text = $('msgText').value;
