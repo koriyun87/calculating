@@ -296,6 +296,7 @@
 <script>
 const $ = id => document.getElementById(id);
 
+const LEASE_RATE = 1.15; // 36개월 리스 수수료 15%
 function roundup5(x){ return Math.ceil(x/100000)*100000; }
 function rateForMonths(m){
   if(m==='12') return 1.1;
@@ -389,8 +390,8 @@ function calc(){
         remain = roundup5((C4 - down) * rateForMonths(months));
         break;
       case '36개월리스':
-        down = roundup5(C5 * 1.13) * 0.2 + C6;
-        remain = roundup5(C5 * 1.13) * 0.8;
+        down = roundup5(C5 * LEASE_RATE) * 0.2 + C6;
+        remain = roundup5(C5 * LEASE_RATE) * 0.8;
         break;
     }
   } else { // 합산
@@ -416,8 +417,8 @@ function calc(){
         remain = roundup5((C4 - down) * rateForMonths(months));
         break;
       case '36개월리스':
-        down = roundup5(C4 * 1.13) * 0.2;
-        remain = roundup5(C4 * 1.13) * 0.8;
+        down = roundup5(C4 * LEASE_RATE) * 0.2;
+        remain = roundup5(C4 * LEASE_RATE) * 0.8;
         break;
     }
   }
